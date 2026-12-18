@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="台股雷達" />
+  <title>台股監控雷達</title>
+  <style>
+    :root {
+      --bg: #FBF8F3;
+      --card: #FFFFFF;
+      --text: #4B443E;
+      --muted: #8E837A;
+      --line: #ECE5DC;
+      --peach: #F4CFC6;
+      --peach-text: #8C4A3E;
+      --butter: #F7E8C3;
+      --butter-text: #7C6324;
+      --mist: #DCE8ED;
+      --mist-text: #3E5F6E;
+      --sage: #E3EAE3;
+      --sage-text: #4F6352;
+      --shadow: 0 6px 20px rgba(99, 84, 70, 0.06);
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Noto Sans TC", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding-bottom: 92px;
+    }
+    header {
+      position: sticky; top: 0; z-index: 10;
+      background: rgba(251, 248, 243, 0.92);
+      backdrop-filter: blur(12px);
+      padding: 16px 18px 12px;
+      border-bottom: 1px solid var(--line);
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    header h1 { margin: 0; font-size: 19px; font-weight: 700; letter-spacing: 0.4px; }
+    .sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .icon-btn {
+      border: 1px solid var(--line);
+      background: var(--card);
+      color: var(--text);
+      border-radius: 14px;
+      padding: 8px 12px;
+      font-size: 13px;
+      box-shadow: var(--shadow);
+      cursor: pointer;
+    }
+    main { padding: 14px 16px; max-width: 680px; margin: 0 auto; }
+    .summary {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 18px;
+    }
+    .sum-card {
+      background: var(--card); border-radius: 18px; padding: 12px 10px;
+      text-align: center; box-shadow: var(--shadow); border: 1px solid var(--line);
+    }
+    .sum-card .num { font-size: 22px; font-weight: 700; margin-top: 2px; }
+    .sum-card .lbl { font-size: 12px; color: var(--muted); }
+    .sum-alert { background: #FDF3F0; border-color: var(--peach); color: var(--peach-text); }
+    .sum-near  { background: #FDF8EB; border-color: var(--butter); color: var(--butter-text); }
+    .sum-safe  { background: #F2F7F8; border-color: var(--mist); color: var(--mist-text); }
+
+    .section-title {
+      font-size: 14px; font-weight: 700; color: var(--muted);
+      margin: 18px 4px 10px; display: flex; justify-content: space-between;
+    }
+    .stock-card {
+      background: var(--card); border: 1px solid var(--line);
+      border-radius: 20px; padding: 14px 16px; margin-bottom: 10px;
+      box-shadow: var(--shadow); cursor: pointer;
+    }
+    .stock-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+    .code { font-size: 12px; color: var(--muted); font-weight: 600; }
+    .name { font-size: 16px; font-weight: 700; margin-top: 2px; }
+    .price-box { text-align: right; }
+    .price { font-size: 18px; font-weight: 700; }
+    .chg { font-size: 12px; margin-top: 2px; color: var(--muted); }
+    .pill {
+      display: inline-block; font-size: 11px; font-weight: 600;
+      padding: 3px 9px; border-radius: 999px; margin-left: 6px; vertical-align: middle;
+    }
+    .pill-alert { background: var(--peach); color: var(--peach-text); }
+    .pill-near  { background: var(--butter); color: var(--butter-text); }
+    .pill-safe  { background: var(--mist); color: var(--mist-text); }
+    .meta {
+      display: flex; flex-wrap: wrap; gap: 8px 14px;
+      font-size: 12px; color: var(--muted); margin-top: 10px;
+    }
+    .bar-wrap {
+      height: 7px; background: #F1ECE5; border-radius: 99px; overflow: hidden; margin-top: 10px;
+    }
+    .bar { height: 100%; border-radius: 99px; background: #A9C4D1; transition: width .3s; }
+    .bar.alert { background: #DDA195; }
+    .bar.near { background: #E4CA86; }
+    .note { font-size: 11.5px; color: var(--muted); margin-top: 8px; }
+
+    nav.tabs {
+      position: fixed; bottom: 0; left: 0; right: 0;
+      background: rgba(255,255,255,0.95); backdrop-filter: blur(12px);
+      border-top: 1px solid var(--line);
+      display: grid; grid-template-columns: repeat(3, 1fr);
+      padding: 8px 12px calc(8px + env(safe-area-inset-bottom));
+    }
+    nav.tabs button {
+      border: none; background: none; color: var(--muted);
+      font-size: 12px; font-weight: 600; padding: 6px; border-radius: 14px; cursor: pointer;
+    }
+    nav.tabs button.active { background: var(--mist); color: var(--mist-text); }
+
+    .modal-bg {
+      position: fixed; inset: 0; background: rgba(75,68,62,0.28);
+      display: none; align-items: flex-end; justify-content: center; z-index: 30;
+    }
+    .modal-bg.open { display: flex; }
+    .modal {
+      background: var(--bg); width: 100%; max-width: 680px;
+      border-radius: 26px 26px 0 0; padding: 20px 20px 30px;
+      box-shadow: 0 -8px 30px rgba(0,0,0,0.08);
+    }
+    .field { margin-bottom: 12px; }
+    .field label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+    .field input {
+      width: 100%; padding: 11px 12px; border-radius: 14px;
+      border: 1px solid var(--line); background: var(--card); font-size: 15px; color: var(--text);
+    }
+    .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .btn-primary {
+      width: 100%; border: none; border-radius: 16px; padding: 13px;
+      background: var(--mist); color: var(--mist-text); font-size: 15px; font-weight: 700; margin-top: 6px; cursor: pointer;
+    }
+    .log-item {
+      background: var(--card); border: 1px solid var(--line);
+      border-radius: 16px; padding: 12px 14px; margin-bottom: 9px; font-size: 13px;
+    }
+    .empty { text-align: center; color: var(--muted); padding: 36px 12px; font-size: 14px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>台股監控雷達</h1>
+      <div class="sub" id="statusSub">示範資料｜點右上設定串接雲端</div>
+    </div>
+    <button class="icon-btn" onclick="openApiModal()">設定連線</button>
+  </header>
+
+  <main id="app"></main>
+
+  <nav class="tabs">
+    <button class="active" data-tab="overview" onclick="switchTab('overview')">警示總覽</button>
+    <button data-tab="radar" onclick="switchTab('radar')">異常雷達</button>
+    <button data-tab="logs" onclick="switchTab('logs')">通知紀錄</button>
+  </nav>
+
+  <!-- 編輯單檔警示條件 -->
+  <div class="modal-bg" id="editModal" onclick="if(event.target===this) closeModal('editModal')">
+    <div class="modal">
+      <h3 id="editTitle" style="margin:0 0 14px;">編輯警示</h3>
+      <div class="row2">
+        <div class="field"><label>防守價（低於提醒）</label><input id="eStop" type="number" step="0.01"></div>
+        <div class="field"><label>停利價（高於提醒）</label><input id="eTarget" type="number" step="0.01"></div>
+      </div>
+      <div class="row2">
+        <div class="field"><label>爆量倍率門檻</label><input id="eVolRatio" type="number" step="0.1"></div>
+        <div class="field"><label>5日均量（張）</label><input id="eAvgVol" type="number" step="1"></div>
+      </div>
+      <div class="field" style="display:flex;align-items:center;gap:8px;margin-top:4px;">
+        <input id="eEnabled" type="checkbox" style="width:18px;height:18px;">
+        <label for="eEnabled" style="margin:0;font-size:14px;color:var(--text);">啟用背景通知推播</label>
+      </div>
+      <button class="btn-primary" onclick="saveStock()">儲存設定到雲端</button>
+    </div>
+  </div>
+
+  <!-- 設定 GAS 網址 -->
+  <div class="modal-bg" id="apiModal" onclick="if(event.target===this) closeModal('apiModal')">
+    <div class="modal">
+      <h3 style="margin:0 0 10px;">串接 Google Apps Script</h3>
+      <div class="field">
+        <label>貼上部署後的「網頁應用程式網址」</label>
+        <input id="apiUrlInput" placeholder="https://script.google.com/macros/s/.../exec">
+      </div>
+      <button class="btn-primary" onclick="saveApiUrl()">儲存並立即同步</button>
+    </div>
+  </div>
+
+  <script>
+    const CAT_LABELS = {
+      core: '第一籃｜底倉核心（拉回不急殺）',
+      swing: '第二籃｜波段高波動（嚴守防線）',
+      low: '第三籃｜低流動性（限價防滑價）'
+    };
+
+    const DEMO_HOLDINGS = [
+      { code:'0050', name:'元大台灣50', category:'core', stopPrice:86.5, targetPrice:93.3, volRatio:2, avg5Vol:25000, enabled:true, note:'富時換股尾盤勿誤追殺', price:89.95, changePct:0.8, volMult:1.2, status:'safe' },
+      { code:'009816', name:'凱基台灣TOP50', category:'core', stopPrice:12.5, targetPrice:13.5, volRatio:2, avg5Vol:5000, enabled:true, note:'底倉核心', price:13.22, changePct:0.5, volMult:0.9, status:'safe' },
+      { code:'00985A', name:'主動野村台灣50', category:'core', stopPrice:15.25, targetPrice:16.8, volRatio:2, avg5Vol:3000, enabled:true, note:'留意月線反壓', price:16.26, changePct:-0.4, volMult:1.0, status:'safe' },
+      { code:'00410A', name:'主動永豐科技趨勢', category:'core', stopPrice:8.88, targetPrice:10.77, volRatio:2, avg5Vol:3000, enabled:true, note:'利率敏感', price:9.75, changePct:-0.7, volMult:1.1, status:'safe' },
+      { code:'009828', name:'中信台日韓PCB', category:'core', stopPrice:0, targetPrice:0, volRatio:2, avg5Vol:2000, enabled:false, note:'受日銀與日圓影響', price:0, changePct:0, volMult:0, status:'safe' },
+      { code:'2330', name:'台積電', category:'core', stopPrice:2034, targetPrice:2165, volRatio:2, avg5Vol:35000, enabled:true, note:'5日線與月年線雙壓', price:2090, changePct:0.9, volMult:1.3, status:'near' },
+      { code:'2308', name:'台達電', category:'core', stopPrice:971, targetPrice:1055, volRatio:2, avg5Vol:12000, enabled:true, note:'月線反壓', price:1035, changePct:-0.2, volMult:1.1, status:'safe' },
+      { code:'3661', name:'世芯-KY', category:'core', stopPrice:3975, targetPrice:4820, volRatio:2, avg5Vol:5000, enabled:true, note:'強勢站穩月季線', price:4480, changePct:1.1, volMult:1.5, status:'safe' },
+      { code:'3044', name:'健鼎', category:'core', stopPrice:490, targetPrice:560, volRatio:2, avg5Vol:4000, enabled:true, note:'雙線翻揚', price:534, changePct:0.6, volMult:1.2, status:'safe' },
+      { code:'00663L', name:'國泰臺灣加權正2', category:'swing', stopPrice:58.75, targetPrice:72, volRatio:2, avg5Vol:3000, enabled:true, note:'千點震盪盯防線', price:66.6, changePct:1.2, volMult:1.6, status:'safe' },
+      { code:'6672', name:'騰輝電子-KY', category:'swing', stopPrice:340, targetPrice:385, volRatio:2, avg5Vol:3500, enabled:true, note:'剛頂下彎月線', price:377, changePct:2.1, volMult:2.2, status:'safe' },
+      { code:'7610', name:'聯友金屬-創', category:'swing', stopPrice:740, targetPrice:820, volRatio:2, avg5Vol:1500, enabled:true, note:'貼齊月線787.5', price:760, changePct:-2.5, volMult:2.1, status:'near' },
+      { code:'4770', name:'上品', category:'low', stopPrice:238, targetPrice:245, volRatio:2, avg5Vol:250, enabled:true, note:'低量股勿掛市價單', price:243, changePct:0, volMult:0.8, status:'near' },
+      { code:'6903', name:'巨漢', category:'low', stopPrice:195.5, targetPrice:223, volRatio:2, avg5Vol:250, enabled:true, note:'低量股限價進出', price:212.5, changePct:-0.5, volMult:0.7, status:'safe' },
+      { code:'7810', name:'捷創科技', category:'low', stopPrice:0, targetPrice:0, volRatio:2, avg5Vol:200, enabled:false, note:'請補上成本與防線', price:0, changePct:0, volMult:0, status:'safe' },
+      { code:'1714', name:'和桐', category:'low', stopPrice:11.95, targetPrice:12.67, volRatio:2, avg5Vol:4000, enabled:true, note:'弱勢整理', price:12.3, changePct:0.4, volMult:0.9, status:'near' }
+    ];
+
+    let state = { tab: 'overview', items: DEMO_HOLDINGS, logs: [], editingCode: null };
+    let API_URL = localStorage.getItem('stock_radar_api') || '';
+
+    async function loadData() {
+      if (!API_URL) { render(); return; }
+      try {
+        document.getElementById('statusSub').textContent = '同步中...';
+        const res = await fetch(API_URL);
+        const data = await res.json();
+        if (data.ok) {
+          const liveMap = Object.fromEntries((data.live || []).map(l => [String(l.code), l]));
+          state.items = (data.holdings || []).map(h => ({ ...h, ...(liveMap[String(h.code)] || {}) }));
+          state.logs = data.logs || [];
+          document.getElementById('statusSub').textContent = '已連線雲端 Google Sheets';
+        }
+      } catch {
+        document.getElementById('statusSub').textContent = '連線失敗，暫顯本地快取';
+      }
+      render();
+    }
+
+    function switchTab(tab) {
+      state.tab = tab;
+      document.querySelectorAll('nav.tabs button').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+      render();
+    }
+
+    function render() {
+      const app = document.getElementById('app');
+      const alerts = state.items.filter(i => i.status === 'alert');
+      const nears = state.items.filter(i => i.status === 'near');
+      const safes = state.items.filter(i => i.status !== 'alert' && i.status !== 'near');
+
+      if (state.tab === 'logs') {
+        app.innerHTML = state.logs.length
+          ? state.logs.map(l => `<div class="log-item"><strong>${l.code} ${l.name}</strong>・${l.time}<br><span style="color:var(--muted)">${l.type}（現價 ${l.price}）</span></div>`).join('')
+          : `<div class="empty">目前還沒有觸發過通知紀錄</div>`;
+        return;
+      }
+
+      if (state.tab === 'radar') {
+        const list = [...alerts, ...nears];
+        app.innerHTML = list.length
+          ? `<div class="section-title"><span>需要留意的標的（${list.length}）</span></div>` + list.map(cardHtml).join('')
+          : `<div class="empty">目前所有持股皆位於安全區間</div>`;
+        return;
+      }
+
+      let html = `
+        <div class="summary">
+          <div class="sum-card sum-alert"><div class="lbl">已觸發警示</div><div class="num">${alerts.length}</div></div>
+          <div class="sum-card sum-near"><div class="lbl">接近防線</div><div class="num">${nears.length}</div></div>
+          <div class="sum-card sum-safe"><div class="lbl">區間安全</div><div class="num">${safes.length}</div></div>
+        </div>
+      `;
+
+      ['core', 'swing', 'low'].forEach(cat => {
+        const group = state.items.filter(i => i.category === cat);
+        if (!group.length) return;
+        html += `<div class="section-title"><span>${CAT_LABELS[cat]}</span><span>${group.length} 檔</span></div>`;
+        html += group.map(cardHtml).join('');
+      });
+      app.innerHTML = html;
+    }
+
+    function cardHtml(item) {
+      const st = item.status || 'safe';
+      const pillLabel = st === 'alert' ? '觸發' : st === 'near' ? '接近' : '安全';
+      const hasStop = item.stopPrice > 0 && item.price > 0;
+      const dist = hasStop ? (((item.price - item.stopPrice) / item.stopPrice) * 100).toFixed(1) : '--';
+      const barPct = hasStop ? Math.max(8, Math.min(100, ((item.price - item.stopPrice) / (item.stopPrice * 0.15)) * 100)) : 50;
+      return `
+        <div class="stock-card" onclick="openEdit('${item.code}')">
+          <div class="stock-top">
+            <div>
+              <div class="code">${item.code}<span class="pill pill-${st}">${pillLabel}</span></div>
+              <div class="name">${item.name}</div>
+            </div>
+            <div class="price-box">
+              <div class="price">${item.price ? item.price : '--'}</div>
+              <div class="chg">${item.price ? (item.changePct >= 0 ? '+' : '') + Number(item.changePct).toFixed(2) + '%' : '尚未更新'}</div>
+            </div>
+          </div>
+          <div class="meta">
+            <span>防守：${item.stopPrice || '未設'}</span>
+            <span>距離：${dist}%</span>
+            <span>預估量：${item.volMult ? item.volMult + 'x' : '--'}</span>
+            <span>${item.enabled ? '通知開' : '通知關'}</span>
+          </div>
+          <div class="bar-wrap"><div class="bar ${st}" style="width:${barPct}%"></div></div>
+          ${item.note ? `<div class="note">${item.note}</div>` : ''}
+        </div>
+      `;
+    }
+
+    function openEdit(code) {
+      const item = state.items.find(i => String(i.code) === String(code));
+      if (!item) return;
+      state.editingCode = code;
+      document.getElementById('editTitle').textContent = `${item.code} ${item.name}`;
+      document.getElementById('eStop').value = item.stopPrice || 0;
+      document.getElementById('eTarget').value = item.targetPrice || 0;
+      document.getElementById('eVolRatio').value = item.volRatio || 2;
+      document.getElementById('eAvgVol').value = item.avg5Vol || 0;
+      document.getElementById('eEnabled').checked = Boolean(item.enabled);
+      document.getElementById('editModal').classList.add('open');
+    }
+
+    async function saveStock() {
+      const payload = {
+        action: 'update',
+        code: state.editingCode,
+        stopPrice: Number(document.getElementById('eStop').value) || 0,
+        targetPrice: Number(document.getElementById('eTarget').value) || 0,
+        volRatio: Number(document.getElementById('eVolRatio').value) || 2,
+        avg5Vol: Number(document.getElementById('eAvgVol').value) || 0,
+        enabled: document.getElementById('eEnabled').checked
+      };
+      const idx = state.items.findIndex(i => String(i.code) === String(payload.code));
+      if (idx >= 0) Object.assign(state.items[idx], payload);
+      closeModal('editModal');
+      render();
+      if (API_URL) {
+        await fetch(API_URL, { method: 'POST', body: JSON.stringify(payload) });
+      }
+    }
+
+    function openApiModal() {
+      document.getElementById('apiUrlInput').value = API_URL;
+      document.getElementById('apiModal').classList.add('open');
+    }
+
+    function saveApiUrl() {
+      API_URL = document.getElementById('apiUrlInput').value.trim();
+      localStorage.setItem('stock_radar_api', API_URL);
+      closeModal('apiModal');
+      loadData();
+    }
+
+    function closeModal(id) { document.getElementById('editModal').classList.remove('open'); document.getElementById(id).classList.remove('open'); }
+    loadData();
+  </script>
+</body>
+</html>
